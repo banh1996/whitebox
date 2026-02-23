@@ -6,10 +6,10 @@ use aes_gcm::{
     Aes256Gcm,
 };
 use hkdf::Hkdf;
+use parking_lot::RwLock;
 use p256::{ecdh::EphemeralSecret, EncodedPoint, PublicKey};
 use sha2::Sha256;
 use std::collections::HashMap;
-use std::sync::RwLock;
 use uuid::Uuid;
 
 pub struct SessionManager {
@@ -34,10 +34,7 @@ impl SessionManager {
         let shared = server_secret.diffie_hellman(&client_public);
         let shared_bytes: [u8; 32] = shared.raw_secret_bytes().as_slice().try_into().map_err(|_| "ecdh shared secret length")?;
         let session_id = Uuid::new_v4().to_string();
-        self.pending
-            .write()
-            .unwrap()
-            .insert(session_id.clone(), shared_bytes);
+        self.pending.write().insert(session_id.clone(), shared_bytes);
         Ok((
             session_id.clone(),
             server_public.as_ref().to_vec(),
@@ -46,11 +43,7 @@ impl SessionManager {
     }
 
     pub fn authenticate(&self, session_id: &str, auth_token: &[u8]) -> Result<(), String> {
-        let shared = self
-            .pending
-            .write()
-            .unwrap()
-            .remove(session_id)
+        let shared = self.pending.write().remove(session_id)
             .ok_or("session not found or expired")?;
         if !auth::verify_auth_signature(&shared, auth_token) {
             return Err("invalid auth signature".into());
@@ -61,22 +54,21 @@ impl SessionManager {
             .map_err(|e| format!("{:?}", e))?;
         self.authenticated
             .write()
-            .unwrap()
             .insert(session_id.to_string(), channel_key);
         Ok(())
     }
 
     pub fn is_authenticated(&self, session_id: &str) -> bool {
-        self.authenticated.read().unwrap().contains_key(session_id)
+        self.authenticated.read().contains_key(session_id)
     }
 
     pub fn end_session(&self, session_id: &str) -> bool {
-        self.pending.write().unwrap().remove(session_id).is_some()
-            || self.authenticated.write().unwrap().remove(session_id).is_some()
+        self.pending.write().remove(session_id).is_some()
+            || self.authenticated.write().remove(session_id).is_some()
     }
 
     pub fn encrypt(&self, session_id: &str, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-        let keys = self.authenticated.read().unwrap();
+        let keys = self.authenticated.read();
         let key = keys.get(session_id).ok_or("session not found")?;
         let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| format!("{:?}", e))?;
         let mut nonce = [0u8; 12];
@@ -93,7 +85,7 @@ impl SessionManager {
         if ciphertext.len() < 12 {
             return Err("ciphertext too short".into());
         }
-        let keys = self.authenticated.read().unwrap();
+        let keys = self.authenticated.read();
         let key = keys.get(session_id).ok_or("session not found")?;
         let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| format!("{:?}", e))?;
         let (nonce, ct) = ciphertext.split_at(12);

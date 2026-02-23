@@ -13,7 +13,7 @@ hex = "0.4"
 hkdf = "0.12"
 hmac = "0.12"
 log = "0.4"
-log4rs = { version = "1", default-features = false, features = ["file", "yaml_format", "console_appender", "pattern_encoder"] }
+log4rs = { version = "1", default-features = false, features = ["config_parsing", "yaml_format", "console_appender", "pattern_encoder"] }
 parking_lot = "0.12"
 p256 = { version = "0.13", features = ["ecdh", "ecdsa", "pkcs8"] }
 rand = "0.8.5"

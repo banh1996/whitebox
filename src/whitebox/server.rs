@@ -27,7 +27,7 @@ pub async fn run(
         let sessions = Arc::clone(&sessions);
         tokio::spawn(async move {
             if let Err(e) = handle_connection_inner(stream, key_store, sessions).await {
-                eprintln!("connection error: {}", e);
+                log::error!("connection error: {}", e);
             }
         });
     }

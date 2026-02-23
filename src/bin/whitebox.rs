@@ -21,8 +21,26 @@ struct Args {
     keys_dir: Option<std::path::PathBuf>,
 }
 
+fn init_log() -> anyhow::Result<()> {
+    if std::path::Path::new("log_config.yaml").exists() {
+        log4rs::init_file("log_config.yaml", Default::default())
+            .map_err(|e| anyhow::anyhow!("log init: {}", e))?;
+    } else {
+        let stdout = ConsoleAppender::builder()
+            .encoder(Box::new(PatternEncoder::new("{d(%Y-%m-%d %H:%M:%S)} {l} {t} - {m}{n}")))
+            .build();
+        let config = Config::builder()
+            .appender(Appender::builder().build("stdout", Box::new(stdout)))
+            .build(Root::builder().appender("stdout").build(LevelFilter::Info))
+            .map_err(|e| anyhow::anyhow!("log config: {}", e))?;
+        log4rs::init_config(config).map_err(|e| anyhow::anyhow!("log init: {}", e))?;
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    init_log()?;
     let args = Args::parse();
     let version = env!("CARGO_PKG_VERSION");
     let root_key = derive_root_key(&device_id(), &user_id(), version)

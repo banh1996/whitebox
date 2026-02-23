@@ -9,9 +9,9 @@ use ecdsa::signature::{Signer, Verifier};
 use p256::ecdsa::{Signature, SigningKey};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
+use parking_lot::RwLock;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::RwLock;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -168,7 +168,7 @@ impl KeyStore {
             }
             _ => return Err(KeyStoreError::InvalidKeyType(key_type.to_string())),
         };
-        self.keys.write().unwrap().insert(id.clone(), stored.clone());
+        self.keys.write().insert(id.clone(), stored.clone());
         if let Some(ref dir) = self.keys_dir {
             let path = dir.join(format!("{}.key", id));
             let mut blob = vec![stored.type_byte()];
@@ -180,7 +180,7 @@ impl KeyStore {
     }
 
     pub fn delete_key(&self, key_id: &str) -> Result<bool, KeyStoreError> {
-        let removed = self.keys.write().unwrap().remove(key_id).is_some();
+        let removed = self.keys.write().remove(key_id).is_some();
         if removed {
             if let Some(ref dir) = self.keys_dir {
                 let path = dir.join(format!("{}.key", key_id));
@@ -193,7 +193,7 @@ impl KeyStore {
     /// Decrypt and use AES key (internal only; never exposed).
     fn get_aes_key(&self, key_id: &str) -> Result<[u8; 32], KeyStoreError> {
         let (ciphertext, nonce) = {
-            let keys = self.keys.read().unwrap();
+            let keys = self.keys.read();
             let stored = keys.get(key_id).ok_or_else(|| KeyStoreError::NotFound(key_id.to_string()))?;
             let (c, n) = match stored {
                 StoredKey::Aes256 { ciphertext, nonce } => (ciphertext.clone(), nonce.clone()),
@@ -210,7 +210,7 @@ impl KeyStore {
     /// Decrypt and use ECDSA signing key (internal only).
     fn get_ecdsa_key(&self, key_id: &str) -> Result<SigningKey, KeyStoreError> {
         let (ciphertext, nonce) = {
-            let keys = self.keys.read().unwrap();
+            let keys = self.keys.read();
             let stored = keys.get(key_id).ok_or_else(|| KeyStoreError::NotFound(key_id.to_string()))?;
             let (c, n) = match stored {
                 StoredKey::EcdsaP256 { ciphertext, nonce } => (ciphertext.clone(), nonce.clone()),

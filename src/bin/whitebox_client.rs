@@ -3,6 +3,10 @@
 use base64::Engine;
 use clap::{Parser, Subcommand};
 use e2esdk::whitebox::client::WhiteboxClient;
+use log::LevelFilter;
+use log4rs::append::console::ConsoleAppender;
+use log4rs::config::{Appender, Config, Root};
+use log4rs::encode::pattern::PatternEncoder;
 
 #[derive(Parser)]
 #[command(name = "whitebox-client")]
@@ -54,44 +58,60 @@ enum Commands {
     Test,
 }
 
+fn init_log() -> Result<(), Box<dyn std::error::Error>> {
+    if std::path::Path::new("log_config.yaml").exists() {
+        log4rs::init_file("log_config.yaml", Default::default())?;
+    } else {
+        let stdout = ConsoleAppender::builder()
+            .encoder(Box::new(PatternEncoder::new("{d(%Y-%m-%d %H:%M:%S)} {l} {t} - {m}{n}")))
+            .build();
+        let config = Config::builder()
+            .appender(Appender::builder().build("stdout", Box::new(stdout)))
+            .build(Root::builder().appender("stdout").build(LevelFilter::Info))?;
+        log4rs::init_config(config)?;
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    init_log()?;
     let cli = Cli::parse();
     let addr = &cli.host;
     let keyin = &cli.keyin;
 
     let mut client = WhiteboxClient::connect(addr, keyin).await?;
-    println!("Connected, session_id={}", client.session_id());
+    log::info!("Connected, session_id={}", client.session_id());
 
     match &cli.cmd {
         Commands::CreateKey { key_type } => {
             let key_id = client.create_key(key_type, None).await?;
-            println!("key_id={}", key_id);
+            log::info!("key_id={}", key_id);
         }
         Commands::DeleteKey { key_id } => {
             let ok = client.delete_key(key_id).await?;
-            println!("deleted={}", ok);
+            log::info!("deleted={}", ok);
         }
         Commands::Encrypt { key_id, plaintext } => {
             let pt = base64::engine::general_purpose::STANDARD
                 .decode(plaintext)
                 .unwrap_or_else(|_| plaintext.as_bytes().to_vec());
             let ct = client.encrypt(key_id, &pt).await?;
-            println!("ciphertext={}", base64::engine::general_purpose::STANDARD.encode(&ct));
+            log::info!("ciphertext={}", base64::engine::general_purpose::STANDARD.encode(&ct));
         }
         Commands::Decrypt { key_id, ciphertext } => {
             let ct = base64::engine::general_purpose::STANDARD
                 .decode(ciphertext)
                 .map_err(|e| e.to_string())?;
             let pt = client.decrypt(key_id, &ct).await?;
-            println!("plaintext={}", base64::engine::general_purpose::STANDARD.encode(&pt));
+            log::info!("plaintext={}", base64::engine::general_purpose::STANDARD.encode(&pt));
         }
         Commands::Sign { key_id, data } => {
             let d = base64::engine::general_purpose::STANDARD
                 .decode(data)
                 .unwrap_or_else(|_| data.as_bytes().to_vec());
             let sig = client.sign(key_id, &d).await?;
-            println!("signature={}", base64::engine::general_purpose::STANDARD.encode(&sig));
+            log::info!("signature={}", base64::engine::general_purpose::STANDARD.encode(&sig));
         }
         Commands::Verify {
             key_id,
@@ -103,24 +123,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .unwrap_or_else(|_| data.as_bytes().to_vec());
             let sig = base64::engine::general_purpose::STANDARD.decode(signature)?;
             let valid = client.verify(key_id, &d, &sig).await?;
-            println!("valid={}", valid);
+            log::info!("valid={}", valid);
         }
         Commands::Test => {
             let key_id = client.create_key("aes256", None).await?;
-            println!("created key {}", key_id);
+            log::info!("created key {}", key_id);
             let pt = b"hello whitebox";
             let ct = client.encrypt(&key_id, pt).await?;
             let pt2 = client.decrypt(&key_id, &ct).await?;
             assert_eq!(pt.as_slice(), pt2.as_slice());
-            println!("encrypt/decrypt ok");
+            log::info!("encrypt/decrypt ok");
             let sig_key = client.create_key("ecdsa_p256", None).await?;
             let sig = client.sign(&sig_key, pt).await?;
             let valid = client.verify(&sig_key, pt, &sig).await?;
             assert!(valid);
-            println!("sign/verify ok");
+            log::info!("sign/verify ok");
             client.delete_key(&key_id).await?;
             client.delete_key(&sig_key).await?;
-            println!("test passed");
+            log::info!("test passed");
         }
     }
 
