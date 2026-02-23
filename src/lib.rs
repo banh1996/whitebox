@@ -1,7 +1,3 @@
-mod e2e_implementation;
-mod exsecure;
-mod c_wrapper;
+//! Whitebox: software HSM-like service (server + client, C API).
 
-pub use e2e_implementation::*;
-pub use exsecure::*;
-pub use c_wrapper::*;
+pub mod whitebox;
