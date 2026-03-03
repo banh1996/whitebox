@@ -47,7 +47,7 @@ pub struct CreateSessionResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuthSessionRequest {
     pub session_id: String,
-    /// HMAC(session_material, auth_key) - auth_key from WHITEBOX_KEYIN at build
+    /// ECDSA signature over session_material, signed with key derived from keyin
     pub auth_token: String,
 }
 

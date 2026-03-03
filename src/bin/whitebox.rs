@@ -1,5 +1,4 @@
-//! Whitebox server binary. Run: ./whitebox --host 127.0.0.1:14443 [--keys-dir /path]
-//! Build with auth key: WHITEBOX_KEYIN=123123 cargo build --release
+//! Whitebox server binary. Run: ./whitebox --host 127.0.0.1:14443 --keyin <secret> [--keys-dir /path]
 
 use clap::Parser;
 use e2esdk::whitebox::root_key::{derive_root_key, device_id, user_id};
@@ -16,6 +15,9 @@ struct Args {
     /// Bind address (e.g. 127.0.0.1:14443)
     #[arg(long, short, default_value = "127.0.0.1:14443")]
     host: String,
+    /// Auth keyin (shared secret for session authentication)
+    #[arg(long, short)]
+    keyin: String,
     /// Folder path to store keys in encrypted form; keys persist across restarts
     #[arg(long)]
     keys_dir: Option<std::path::PathBuf>,
@@ -50,5 +52,5 @@ async fn main() -> anyhow::Result<()> {
     } else {
         log::info!("whitebox listening on {} (keys in memory only)", args.host);
     }
-    server::run(&args.host, root_key, args.keys_dir.as_deref()).await
+    server::run(&args.host, root_key, args.keys_dir.as_deref(), &args.keyin).await
 }

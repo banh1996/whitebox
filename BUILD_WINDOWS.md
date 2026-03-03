@@ -49,16 +49,16 @@ copy target\release\e2esdk.dll .
 
 ## 5. Run the whitebox server (one terminal)
 
-Start the server with the same keyin you will use in the client (default keyin is `whitebox-default-keyin`):
+Start the server with the same keyin you will use in the client:
 
 ```powershell
-cargo run --release --bin whitebox -- --host 127.0.0.1:14443
+cargo run --release --bin whitebox -- --host 127.0.0.1:14443 --keyin 123123
 ```
 
 To persist keys to a folder:
 
 ```powershell
-cargo run --release --bin whitebox -- --host 127.0.0.1:14443 --keys-dir .\keys
+cargo run --release --bin whitebox -- --host 127.0.0.1:14443 --keyin 123123 --keys-dir .\keys
 ```
 
 ## 6. Run the C or C++ test (another terminal)
@@ -75,7 +75,7 @@ Or with the C++ exe:
 whitebox_client_test_cpp.exe 127.0.0.1:14443 whitebox-default-keyin
 ```
 
-If the server was built with a custom keyin (e.g. `WHITEBOX_KEYIN=123123 cargo build --release`), pass that value as the third argument:
+If the server was started with a custom keyin (e.g. `--keyin 123123`), pass that same value as the second argument:
 
 ```bat
 whitebox_client_test.exe 127.0.0.1:14443 123123

@@ -1,13 +1,11 @@
-# Whitebox service. Build with auth key: docker compose build --build-arg WHITEBOX_KEYIN=123123
-# Run: docker compose up -d
+# Whitebox service.
+# Run: WHITEBOX_KEYIN=123123 docker compose up -d
 # Keys persist in ./keys (mounted). Client connect to host:14443
 services:
   whitebox:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        WHITEBOX_KEYIN: ${WHITEBOX_KEYIN:-whitebox-default-keyin}
     container_name: whitebox
     ports:
       - "14443:14443"
@@ -17,7 +15,7 @@ services:
       - WHITEBOX_DEVICE_ID=${WHITEBOX_DEVICE_ID:-docker-device}
       - WHITEBOX_USER_ID=${WHITEBOX_USER_ID:-default}
     restart: unless-stopped
-    command: ["--host", "0.0.0.0:14443", "--keys-dir", "/keys"]
+    command: ["--host", "0.0.0.0:14443", "--keyin", "${WHITEBOX_KEYIN}", "--keys-dir", "/keys"]
 
 volumes:
   whitebox-keys:

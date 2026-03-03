@@ -16,10 +16,11 @@ pub async fn run(
     bind_addr: &str,
     root_key: [u8; 32],
     keys_dir: Option<&Path>,
+    keyin: &str,
 ) -> anyhow::Result<()> {
     let listener = TcpListener::bind(bind_addr).await?;
     let key_store = Arc::new(KeyStore::new_with_persistence(root_key, keys_dir)?);
-    let sessions = Arc::new(SessionManager::new());
+    let sessions = Arc::new(SessionManager::new(keyin));
 
     loop {
         let (stream, _) = listener.accept().await?;

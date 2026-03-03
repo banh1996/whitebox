@@ -4,9 +4,9 @@
 
 Whitebox has **two roles**:
 
-- **Server** – Hosts the whitebox (HSM-like): holds keys encrypted by a root key. Exposes TCP API: create/delete keys (by ID only; keys cannot be read), encrypt, decrypt, sign, verify. **Session is required before any API use**: client must create session (ECDH), then authenticate with a signature from the key pair derived from **keyin**. Keyin is set at **compile time** (file `keyin.txt` or env `WHITEBOX_KEYIN`).
+- **Server** – Hosts the whitebox (HSM-like): holds keys encrypted by a root key. Exposes TCP API: create/delete keys (by ID only; keys cannot be read), encrypt, decrypt, sign, verify. **Session is required before any API use**: client must create session (ECDH), then authenticate with a signature from the key pair derived from **keyin**. Keyin is provided at **runtime** via the `--keyin` CLI argument.
 
-- **Client** – Connects to the server, creates session, authenticates using the key pair derived from keyin (same keyin as server build), then calls APIs (create key, delete key, encrypt, decrypt, sign, verify, end session).
+- **Client** – Connects to the server, creates session, authenticates using the key pair derived from keyin (same keyin as the running server), then calls APIs (create key, delete key, encrypt, decrypt, sign, verify, end session).
 
 **Auth key pair**: A deterministic ECDSA P-256 key pair is derived from keyin. Use `whitebox-keygen --keyin <keyin> -o auth` to export `auth.key` and `auth.pub` for inspection or testing.
 
@@ -34,41 +34,24 @@ Supported platforms: **Windows, Linux, macOS** natively, and **Docker**.
 
 From the repo root (e2esdk/whitebox folder):
 
-### 3.1 Keyin at compile time
-Keyin is used to derive the auth key pair. Set it **when compiling** (not via env at runtime):
-
-**Option A – file** (recommended): create `keyin.txt` in project root with your keyin value, then build:
-```bash
-echo 123123 > keyin.txt
-cargo build --release
-```
-
-**Option B – env at build**:
-```bash
-# Linux/macOS:
-WHITEBOX_KEYIN=123123 cargo build --release
-# Windows PowerShell:
-$env:WHITEBOX_KEYIN="123123"; cargo build --release
-```
-
-### 3.2 Whitebox server
+### 3.1 Whitebox server
 ```bash
 cargo build --release --bin whitebox
 ```
 
-### 3.3 Whitebox keygen (export auth key pair)
+### 3.2 Whitebox keygen (export auth key pair)
 ```bash
 cargo build --release --bin whitebox-keygen
 ./target/release/whitebox-keygen --keyin 123123 -o auth
 # Creates auth.key and auth.pub
 ```
 
-### 3.4 Whitebox client (Rust)
+### 3.3 Whitebox client (Rust)
 ```bash
 cargo build --release --bin whitebox-client
 ```
 
-### 3.5 C/C++ client library (whitebox)
+### 3.4 C/C++ client library (whitebox)
 The library is built as **rlib + cdylib** by default, so you get both Rust and a shared library for C/C++.
 
 ```bash
@@ -88,16 +71,16 @@ C/C++ code should include `include/whitebox_client.h` and link against the cdyli
 ### 4.1 Whitebox server (native)
 ```bash
 # Default bind 127.0.0.1:14443
-./target/release/whitebox --host 127.0.0.1:14443
+./target/release/whitebox --host 127.0.0.1:14443 --keyin 123123
 
 # Custom host:port
-./target/release/whitebox --host 0.0.0.0:14443
+./target/release/whitebox --host 0.0.0.0:14443 --keyin 123123
 ```
 
-**Windows**: `target\release\whitebox.exe --host 127.0.0.1:14443`
+**Windows**: `target\release\whitebox.exe --host 127.0.0.1:14443 --keyin 123123`
 
 ### 4.2 Whitebox client CLI (Rust)
-Ensure the server is running and use the **same keyin** the server was built with.
+Ensure the server is running and use the **same keyin** passed to the server.
 
 ```bash
 # Connect and run built-in test
@@ -115,11 +98,11 @@ Ensure the server is running and use the **same keyin** the server was built wit
 
 ### 4.3 Docker
 ```bash
-# Build image (optionally set auth key)
-docker compose build --build-arg WHITEBOX_KEYIN=123123
+# Build image
+docker compose build
 
-# Run container (port 14443)
-docker compose up -d
+# Run container (port 14443) – pass keyin via env
+WHITEBOX_KEYIN=123123 docker compose up -d
 
 # Server inside container listens on 0.0.0.0:14443; use host 127.0.0.1 or host.docker.internal from clients.
 ```
@@ -144,14 +127,12 @@ cargo test --ignored server_client_full_flow
 cargo test --ignored multi_client_concurrent
 ```
 
-Uses keyin from build (keyin.txt or WHITEBOX_KEYIN).
-
 ### 5.3 Whitebox C client test
 Start the whitebox server first (same keyin), then build and run the C test:
 
 ```bash
 # Terminal 1 – server
-WHITEBOX_KEYIN=123123 cargo run --release --bin whitebox -- --host 127.0.0.1:14443
+cargo run --release --bin whitebox -- --host 127.0.0.1:14443 --keyin 123123
 
 # Terminal 2 – build and run C test
 cargo build --release
@@ -190,8 +171,8 @@ Build and test on Linux, macOS, and Windows via GitHub Actions (see `.github/wor
 | Item            | Command / note |
 |----------------|----------------|
 | **Introduce**  | Whitebox server (HSM-like) + client (Rust + C API). Session required; auth via key pair derived from keyin. |
-| **Build**      | `cargo build --release`; whitebox server: `WHITEBOX_KEYIN=… cargo build --release --bin whitebox`; client: `--bin whitebox-client`. |
-| **Run server**| `./target/release/whitebox --host 127.0.0.1:14443` or Docker: `docker compose up -d`. |
+| **Build**      | `cargo build --release`; whitebox server: `cargo build --release --bin whitebox`; client: `--bin whitebox-client`. |
+| **Run server**| `./target/release/whitebox --host 127.0.0.1:14443 --keyin <secret>` or Docker: `WHITEBOX_KEYIN=… docker compose up -d`. |
 | **Run client**| `./target/release/whitebox-client --host … --keyin … test` (or other subcommands). |
 | **Test**       | `cargo test` (unit); `cargo test server_client_full_flow --test whitebox_integration` (integration); C tests: build with gcc and run with server. |
 | **Platforms**  | Windows, Linux, macOS natively; Docker for server. |

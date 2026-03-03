@@ -15,7 +15,7 @@ typedef struct WhiteboxClient WhiteboxClient;
 /**
  * Connect to whitebox server and establish authenticated session.
  * \param host e.g. "127.0.0.1:14443"
- * \param keyin same value as WHITEBOX_KEYIN used when building the server
+ * \param keyin same value as --keyin passed to the server at runtime
  * \return handle or NULL on failure. Free with whitebox_client_free.
  */
 WhiteboxClient* whitebox_client_connect(const char* host, const char* keyin);

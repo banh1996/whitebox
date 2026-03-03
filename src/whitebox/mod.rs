@@ -1,5 +1,5 @@
 //! Whitebox: software HSM-like service.
-//! - Session over TCP with ECC (ECDH + auth from compile-time keyin).
+//! - Session over TCP with ECC (ECDH + auth from runtime keyin).
 //! - Keys stored encrypted by root key (derived from deviceid, userid, hardcode, version).
 //! - APIs: create/delete keys (no read), encrypt, decrypt, sign, verify.
 

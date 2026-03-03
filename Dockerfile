@@ -1,10 +1,6 @@
-# Build stage: pass WHITEBOX_KEYIN at build for session auth key
-# e.g. docker build --build-arg WHITEBOX_KEYIN=123123 -t whitebox .
-ARG WHITEBOX_KEYIN=whitebox-default-keyin
+# Build stage
 FROM rust:1.75-bookworm AS builder
 WORKDIR /app
-ARG WHITEBOX_KEYIN
-ENV WHITEBOX_KEYIN=${WHITEBOX_KEYIN}
 
 COPY Cargo.toml Cargo.lock* build.rs ./
 COPY src ./src

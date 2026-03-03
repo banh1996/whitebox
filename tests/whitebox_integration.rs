@@ -1,5 +1,4 @@
 //! Integration test: start whitebox server, connect with client, run full flow.
-//! Requires server built with same WHITEBOX_KEYIN (default is "whitebox-default-keyin").
 
 use e2esdk::whitebox::client::WhiteboxClient;
 use e2esdk::whitebox::root_key::{derive_root_key, device_id, user_id};
@@ -8,8 +7,7 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::time::{sleep, timeout};
 
-/// Use same keyin as server (from keyin.txt or WHITEBOX_KEYIN at build).
-const TEST_KEYIN: &str = env!("WHITEBOX_KEYIN");
+const TEST_KEYIN: &str = "test-keyin";
 
 /// Integration test: spawns server and runs full client flow.
 /// Run with: cargo test --ignored server_client_full_flow
@@ -24,7 +22,7 @@ async fn server_client_full_flow() {
     let server_handle = tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
         let key_store = std::sync::Arc::new(e2esdk::whitebox::key_store::KeyStore::new(server_key));
-        let sessions = std::sync::Arc::new(e2esdk::whitebox::session::SessionManager::new());
+        let sessions = std::sync::Arc::new(e2esdk::whitebox::session::SessionManager::new(TEST_KEYIN));
         let _ = server::handle_connection_inner(stream, key_store, sessions).await;
     });
 
@@ -69,7 +67,7 @@ async fn multi_client_concurrent() {
         e2esdk::whitebox::key_store::KeyStore::new_with_persistence(root_key, None::<&str>)
             .unwrap(),
     );
-    let sessions = std::sync::Arc::new(e2esdk::whitebox::session::SessionManager::new());
+    let sessions = std::sync::Arc::new(e2esdk::whitebox::session::SessionManager::new(TEST_KEYIN));
 
     let server_handle = tokio::spawn(async move {
         for _ in 0..3 {

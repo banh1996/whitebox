@@ -1,5 +1,5 @@
 //! Session authentication: derive ECDSA key pair from keyin, client signs session_material, server verifies.
-//! Keyin at compile: keyin.txt or WHITEBOX_KEYIN env. See build.rs.
+//! Keyin is provided at runtime via CLI argument to the server binary.
 
 use ecdsa::signature::{Signer, Verifier};
 use hkdf::Hkdf;
@@ -45,9 +45,8 @@ pub fn derive_auth_verifying_key(keyin: &str) -> Result<p256::ecdsa::VerifyingKe
     Ok(derive_auth_signing_key(keyin)?.verifying_key().clone())
 }
 
-/// Server: verify client auth signature. Uses keyin from compile (env!("WHITEBOX_KEYIN")).
-pub fn verify_auth_signature(session_material: &[u8], signature: &[u8]) -> bool {
-    let keyin = env!("WHITEBOX_KEYIN");
+/// Server: verify client auth signature against the keyin provided at runtime.
+pub fn verify_auth_signature(keyin: &str, session_material: &[u8], signature: &[u8]) -> bool {
     let verifying_key = match derive_auth_verifying_key(keyin) {
         Ok(k) => k,
         Err(_) => return false,

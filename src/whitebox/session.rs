@@ -13,13 +13,15 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 pub struct SessionManager {
+    keyin: String,
     pending: RwLock<HashMap<String, [u8; 32]>>, // session_id -> shared_secret
     authenticated: RwLock<HashMap<String, [u8; 32]>>,
 }
 
 impl SessionManager {
-    pub fn new() -> Self {
+    pub fn new(keyin: &str) -> Self {
         Self {
+            keyin: keyin.to_string(),
             pending: RwLock::new(HashMap::new()),
             authenticated: RwLock::new(HashMap::new()),
         }
@@ -45,7 +47,7 @@ impl SessionManager {
     pub fn authenticate(&self, session_id: &str, auth_token: &[u8]) -> Result<(), String> {
         let shared = self.pending.write().remove(session_id)
             .ok_or("session not found or expired")?;
-        if !auth::verify_auth_signature(&shared, auth_token) {
+        if !auth::verify_auth_signature(&self.keyin, &shared, auth_token) {
             return Err("invalid auth signature".into());
         }
         let h = Hkdf::<Sha256>::new(None, &shared);
@@ -118,12 +120,12 @@ mod tests {
 
     #[test]
     fn session_create_and_auth() {
-        let keyin = env!("WHITEBOX_KEYIN");
+        let keyin = "test-keyin";
         let client_secret = p256::ecdh::EphemeralSecret::random(&mut rand_core::OsRng);
         let client_public = EncodedPoint::from(client_secret.public_key());
         let client_pk_bytes = client_public.as_ref().to_vec();
 
-        let sessions = SessionManager::new();
+        let sessions = SessionManager::new(keyin);
         let (session_id, _server_pk, shared_secret) =
             sessions.create_session(&client_pk_bytes).unwrap();
         let sig = auth::sign_auth_for_session(keyin, &shared_secret).unwrap();
